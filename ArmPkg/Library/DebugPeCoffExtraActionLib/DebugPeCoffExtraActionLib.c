@@ -26,6 +26,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
                         PE/COFF image that has already been loaded and relocated.
 
 **/
+
 VOID
 EFIAPI
 PeCoffLoaderRelocateImageExtraAction (

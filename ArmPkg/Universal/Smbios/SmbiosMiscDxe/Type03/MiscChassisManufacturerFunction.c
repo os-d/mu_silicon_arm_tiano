@@ -56,7 +56,7 @@ SMBIOS_MISC_TABLE_FUNCTION (MiscChassisManufacturer) {
   EFI_STATUS          Status;
 
   UINT8              ContainedElementCount;
-  CONTAINED_ELEMENT  ContainedElements;
+  CONTAINED_ELEMENT  ContainedElements = {0x0, 0x0, 0x0};
   UINT8              ExtendLength;
 
   ExtendLength = 0;

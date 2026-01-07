@@ -973,6 +973,7 @@ ExitHandler:
                             In case of SPM_MM, address of transfer list
 
 **/
+
 VOID
 EFIAPI
 CEntryPoint (
@@ -1061,6 +1062,26 @@ CEntryPoint (
 
   // Update the memory access permissions of individual sections in the
   // Standalone MM core module
+  // Status = UpdateMmFoundationPeCoffPermissions (
+  //            &ImageContext,
+  //            ImageBase,
+  //            SectionHeaderOffset,
+  //            NumberOfSections,
+  //            ArmClearMemoryRegionReadOnly,
+  //            ArmClearMemoryRegionReadOnly,
+  //            ArmClearMemoryRegionReadOnly
+  //            );
+  // if (EFI_ERROR (Status)) {
+  //   goto finish;
+  // }
+
+  UINTN Size;
+  UINTN ReadSize;
+  UINTN Index;
+  EFI_IMAGE_SECTION_HEADER SectionHeader; 
+
+  // Now really update the memory access permissions of individual sections in the
+  // Standalone MM core module
   Status = UpdateMmFoundationPeCoffPermissions (
              &ImageContext,
              ImageBase,
@@ -1074,12 +1095,79 @@ CEntryPoint (
     goto finish;
   }
 
+  //
+  // Iterate over the sections
+  //
+  for (Index = 0; Index < NumberOfSections; Index++) {
+    //
+    // Read section header from file
+    //
+    Size     = sizeof (EFI_IMAGE_SECTION_HEADER);
+    ReadSize = Size;
+    Status   = ImageContext.ImageRead (
+                               ImageContext.Handle,
+                               SectionHeaderOffset,
+                               &Size,
+                               &SectionHeader
+                               );
+
+    if (RETURN_ERROR (Status) || (Size != ReadSize)) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: ImageContext->ImageRead () failed (Status = %r)\n",
+        __func__,
+        Status
+        ));
+      goto finish;
+        }
+
+    if (AsciiStrCmp((const CHAR8 *)SectionHeader.Name, ".mmcode") != 0) {
+      DEBUG ((DEBUG_ERROR, "Found %a section\n", SectionHeader.Name));
+      SectionHeaderOffset += sizeof (EFI_IMAGE_SECTION_HEADER);
+      continue;
+    }
+
+    DEBUG ((DEBUG_ERROR, "Setting .mmcode section memory attributes\n"));
+
+    ArmSetMemoryRegionNoExec (
+      ImageBase + SectionHeader.VirtualAddress,
+      ALIGN_VALUE (SectionHeader.Misc.VirtualSize, EFI_PAGE_SIZE)
+      );
+
+    ArmClearMemoryRegionReadOnly (
+      ImageBase + SectionHeader.VirtualAddress,
+      ALIGN_VALUE (SectionHeader.Misc.VirtualSize, EFI_PAGE_SIZE)
+      );
+
+      break;
+  }
+
+  DEBUG ((DEBUG_ERROR, "OSDDEBUG1 Standalone MM Core Image Base: 0x%lx\n", ImageBase)); 
+
   if (ImageContext.ImageAddress != (UINTN)TeData) {
+    DEBUG ((DEBUG_ERROR, "OSDDEBUG2 Relocating Standalone MM Core Image\n"));
     ImageContext.ImageAddress = (UINTN)TeData;
     ArmSetMemoryRegionNoExec (ImageBase, SIZE_4KB);
     ArmClearMemoryRegionReadOnly (ImageBase, SIZE_4KB);
 
+  //   volatile UINTN  Dummy = 0;
+  // while (Dummy == 0) {
+  //   // wait for debugger to attach
+  // }
+
     Status = PeCoffLoaderRelocateImage (&ImageContext);
+
+    ArmSetMemoryRegionReadOnly (
+      ImageBase + SectionHeader.VirtualAddress,
+      ALIGN_VALUE (SectionHeader.Misc.VirtualSize, EFI_PAGE_SIZE)
+      );
+
+    ArmClearMemoryRegionNoExec (
+      ImageBase + SectionHeader.VirtualAddress,
+      ALIGN_VALUE (SectionHeader.Misc.VirtualSize, EFI_PAGE_SIZE)
+      );
+ 
+    DEBUG ((DEBUG_ERROR, "OSDDEBUG3 Relocate Status: %r\n", Status));
     ASSERT_EFI_ERROR (Status);
   }
 

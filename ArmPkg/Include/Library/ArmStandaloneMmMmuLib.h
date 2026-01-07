@@ -68,4 +68,11 @@ ArmClearMemoryRegionReadOnly (
   IN  UINT64                Length
   );
 
+EFI_STATUS
+EFIAPI
+ArmSetMemoryRegionRWX (
+  IN  EFI_PHYSICAL_ADDRESS  BaseAddress,
+  IN  UINT64                Length
+  );
+
 #endif // ARM_STANDALONE_MM_MMU_LIB_H_

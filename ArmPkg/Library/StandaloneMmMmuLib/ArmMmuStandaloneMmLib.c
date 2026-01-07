@@ -40,6 +40,7 @@
   @retval FALSE           Use MM MemPerm ABIs.
 
 **/
+
 STATIC
 BOOLEAN
 EFIAPI
@@ -110,6 +111,7 @@ SpmMmStatusToEfiStatus (
   @retval EFI_ACCESS_DENIED     Access denied.
   @retval EFI_OUT_OF_RESOURCES  Out of memory to perform operation.
 **/
+
 STATIC
 EFI_STATUS
 SendMemoryPermissionRequest (
@@ -162,6 +164,7 @@ SendMemoryPermissionRequest (
   @retval EFI_ACCESS_DENIED       Access denied.
   @retval EFI_OUT_OF_RESOURCES    Out of memory to perform operation.
 **/
+
 STATIC
 EFI_STATUS
 GetMemoryPermissions (
@@ -321,6 +324,7 @@ ArmClearMemoryRegionNoAccess (
 
   return Status;
 }
+
 
 EFI_STATUS
 ArmSetMemoryRegionNoExec (
@@ -514,6 +518,60 @@ ArmClearMemoryRegionReadOnly (
       PermissionRequest = ARM_SPM_MM_SET_MEM_ATTR_MAKE_PERM_REQUEST (
                             ARM_SPM_MM_SET_MEM_ATTR_DATA_PERM_RW,
                             (MemoryAttributes >> ARM_SPM_MM_SET_MEM_ATTR_CODE_PERM_SHIFT)
+                            );
+    }
+
+    if (Length < Size) {
+      Length = Size;
+    }
+
+    Status = RequestMemoryPermissionChange (
+               UseFfaAbis,
+               BaseAddress,
+               Size,
+               PermissionRequest
+               );
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+
+    Length      -= Size;
+    BaseAddress += Size;
+  } // while
+
+  return Status;
+}
+
+EFI_STATUS
+ArmSetMemoryRegionRWX (
+  IN  EFI_PHYSICAL_ADDRESS  BaseAddress,
+  IN  UINT64                Length
+  )
+{
+  EFI_STATUS  Status;
+  UINT32      MemoryAttributes;
+  UINT32      PermissionRequest;
+  BOOLEAN     UseFfaAbis;
+  UINTN       Size;
+
+  UseFfaAbis = IsFfaMemoryAbiSupported ();
+  Size       = EFI_PAGE_SIZE;
+
+  while (Length > 0) {
+    Status = GetMemoryPermissions (UseFfaAbis, BaseAddress, &MemoryAttributes);
+    if (EFI_ERROR (Status)) {
+      break;
+    }
+
+    if (UseFfaAbis) {
+      PermissionRequest = ARM_FFA_SET_MEM_ATTR_MAKE_PERM_REQUEST (
+                            ARM_FFA_SET_MEM_ATTR_DATA_PERM_RW,
+                            ARM_FFA_SET_MEM_ATTR_DATA_PERM_RW
+                            );
+    } else {
+      PermissionRequest = ARM_SPM_MM_SET_MEM_ATTR_MAKE_PERM_REQUEST (
+                            ARM_SPM_MM_SET_MEM_ATTR_DATA_PERM_RW,
+                            ARM_SPM_MM_SET_MEM_ATTR_DATA_PERM_RW
                             );
     }
 

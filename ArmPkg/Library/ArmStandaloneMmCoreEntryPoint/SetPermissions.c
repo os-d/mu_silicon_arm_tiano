@@ -39,6 +39,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
   @param  [in] ReadWriteUpdater       Function to change RW permissions
 
 **/
+
 EFI_STATUS
 EFIAPI
 UpdateMmFoundationPeCoffPermissions (
@@ -95,7 +96,7 @@ UpdateMmFoundationPeCoffPermissions (
       SectionHeader.Characteristics
       ));
     DEBUG ((
-      DEBUG_INFO,
+      DEBUG_ERROR,
       "%a: Section %d of image at 0x%lx has %a name\n",
       __func__,
       Index,
